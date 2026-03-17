@@ -8,6 +8,7 @@ obj/
 
 backend/**/target/
 backend/**/.settings/
+backend/**/.vscode/
 
 frontend/**/bin/
 frontend/**/obj/
