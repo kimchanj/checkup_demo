@@ -28,5 +28,5 @@
 - API 기본 조회: `http://localhost:8080/api/checkups`
 
 ## 주의
-- Oracle XE와 MES 계정/테이블이 먼저 준비되어 있어야 한다.
+- Oracle XE와 CHECKUP 계정/테이블이 먼저 준비되어 있어야 한다.
 - 순서는 반드시 `DB 세팅 -> API 실행/테스트 -> WinForms 실행`이다.
