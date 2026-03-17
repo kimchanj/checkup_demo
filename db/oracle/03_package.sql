@@ -1,0 +1,115 @@
+CREATE OR REPLACE PACKAGE PKG_HANA_CHECKUP AS
+    TYPE CURSOR_TYPE IS REF CURSOR;
+
+    PROCEDURE PR_GET_CHECKUPS(
+        P_PATIENT_NAME IN VARCHAR2 DEFAULT NULL,
+        P_STATUS_CODE  IN VARCHAR2 DEFAULT NULL,
+        P_RESULT       OUT CURSOR_TYPE
+    );
+
+    PROCEDURE PR_GET_CHECKUP_DETAIL(
+        P_CHECKUP_ID IN NUMBER,
+        P_RESULT     OUT CURSOR_TYPE
+    );
+
+    PROCEDURE PR_GET_CHECKUP_ITEMS(
+        P_CHECKUP_ID IN NUMBER,
+        P_RESULT     OUT CURSOR_TYPE
+    );
+
+    PROCEDURE PR_UPDATE_STATUS(
+        P_CHECKUP_ID  IN NUMBER,
+        P_STATUS_CODE IN VARCHAR2,
+        P_MESSAGE     OUT VARCHAR2
+    );
+END PKG_HANA_CHECKUP;
+
+
+CREATE OR REPLACE PACKAGE BODY PKG_HANA_CHECKUP AS
+    PROCEDURE PR_GET_CHECKUPS(
+        P_PATIENT_NAME IN VARCHAR2 DEFAULT NULL,
+        P_STATUS_CODE  IN VARCHAR2 DEFAULT NULL,
+        P_RESULT       OUT CURSOR_TYPE
+    ) IS
+    BEGIN
+        OPEN P_RESULT FOR
+            SELECT r.CHECKUP_ID,
+                   r.RESERVATION_NO,
+                   r.PATIENT_NAME,
+                   TO_CHAR(r.BIRTH_DATE, 'YYYY-MM-DD') AS BIRTH_DATE,
+                   r.PHONE_NO,
+                   TO_CHAR(r.RESERVATION_DT, 'YYYY-MM-DD HH24:MI') AS RESERVATION_DT,
+                   r.EXAM_TYPE,
+                   r.STATUS_CODE,
+                   FN_HC_STATUS_NAME(r.STATUS_CODE) AS STATUS_NAME,
+                   r.DOCTOR_NAME
+              FROM HC_CHECKUP_RESERVATION r
+             WHERE (P_PATIENT_NAME IS NULL OR P_PATIENT_NAME = '' OR r.PATIENT_NAME LIKE '%' || P_PATIENT_NAME || '%')
+               AND (P_STATUS_CODE IS NULL OR P_STATUS_CODE = '' OR r.STATUS_CODE = P_STATUS_CODE)
+             ORDER BY r.RESERVATION_DT, r.CHECKUP_ID;
+    END;
+
+    PROCEDURE PR_GET_CHECKUP_DETAIL(
+        P_CHECKUP_ID IN NUMBER,
+        P_RESULT     OUT CURSOR_TYPE
+    ) IS
+    BEGIN
+        OPEN P_RESULT FOR
+            SELECT r.CHECKUP_ID,
+                   r.RESERVATION_NO,
+                   r.PATIENT_NAME,
+                   r.GENDER,
+                   TO_CHAR(r.BIRTH_DATE, 'YYYY-MM-DD') AS BIRTH_DATE,
+                   r.PHONE_NO,
+                   TO_CHAR(r.RESERVATION_DT, 'YYYY-MM-DD HH24:MI') AS RESERVATION_DT,
+                   r.EXAM_TYPE,
+                   r.STATUS_CODE,
+                   FN_HC_STATUS_NAME(r.STATUS_CODE) AS STATUS_NAME,
+                   r.DOCTOR_NAME,
+                   r.MEMO
+              FROM HC_CHECKUP_RESERVATION r
+             WHERE r.CHECKUP_ID = P_CHECKUP_ID;
+    END;
+
+    PROCEDURE PR_GET_CHECKUP_ITEMS(
+        P_CHECKUP_ID IN NUMBER,
+        P_RESULT     OUT CURSOR_TYPE
+    ) IS
+    BEGIN
+        OPEN P_RESULT FOR
+            SELECT ITEM_ID, CHECKUP_ID, ITEM_ORDER, ITEM_NAME
+              FROM HC_CHECKUP_ITEM
+             WHERE CHECKUP_ID = P_CHECKUP_ID
+             ORDER BY ITEM_ORDER, ITEM_ID;
+    END;
+
+    PROCEDURE PR_UPDATE_STATUS(
+        P_CHECKUP_ID  IN NUMBER,
+        P_STATUS_CODE IN VARCHAR2,
+        P_MESSAGE     OUT VARCHAR2
+    ) IS
+        V_EXISTS NUMBER;
+    BEGIN
+        SELECT COUNT(*) INTO V_EXISTS
+          FROM HC_CHECKUP_RESERVATION
+         WHERE CHECKUP_ID = P_CHECKUP_ID;
+
+        IF V_EXISTS = 0 THEN
+            P_MESSAGE := '대상 데이터가 없습니다.';
+            RETURN;
+        END IF;
+
+        UPDATE HC_CHECKUP_RESERVATION
+           SET STATUS_CODE = P_STATUS_CODE,
+               UPDATED_AT = SYSTIMESTAMP
+         WHERE CHECKUP_ID = P_CHECKUP_ID;
+
+        P_MESSAGE := '정상적으로 변경되었습니다.';
+        COMMIT;
+    EXCEPTION
+        WHEN OTHERS THEN
+            ROLLBACK;
+            P_MESSAGE := '오류: ' || SQLERRM;
+    END;
+END PKG_HANA_CHECKUP;
+

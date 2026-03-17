@@ -1,0 +1,18 @@
+{
+  "folders": [
+    { "path": "." },
+    { "path": "backend/springboot-api" },
+    { "path": "frontend/winforms" },
+    { "path": "db/oracle" },
+    { "path": "docs" }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/target": true,
+      "**/bin": true,
+      "**/obj": true
+    },
+    "dotnet.preferCSharpExtension": true,
+    "java.compile.nullAnalysis.mode": "automatic"
+  }
+}

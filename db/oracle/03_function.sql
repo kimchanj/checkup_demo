@@ -1,0 +1,14 @@
+CREATE OR REPLACE FUNCTION FN_HC_STATUS_NAME (
+    P_STATUS_CODE IN VARCHAR2
+) RETURN VARCHAR2
+IS
+BEGIN
+    RETURN CASE UPPER(NVL(P_STATUS_CODE, ''))
+        WHEN 'WAIT' THEN '접수대기'
+        WHEN 'RECV' THEN '접수완료'
+        WHEN 'ING'  THEN '검사진행중'
+        WHEN 'DONE' THEN '검진완료'
+        WHEN 'CANC' THEN '취소'
+        ELSE '알수없음'
+    END;
+END;

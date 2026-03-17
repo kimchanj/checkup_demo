@@ -1,0 +1,17 @@
+.vs/
+*.user
+*.suo
+*.cache
+
+bin/
+obj/
+
+backend/**/target/
+backend/**/.settings/
+
+frontend/**/bin/
+frontend/**/obj/
+
+*.log
+Thumbs.db
+Desktop.ini

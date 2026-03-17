@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: healthcheck-api
+  datasource:
+    url: jdbc:oracle:thin:@localhost:1521/XEPDB1
+    username: CHECKUP
+    password: checkup1234
+    driver-class-name: oracle.jdbc.OracleDriver
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+server:
+  port: 8080
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+logging:
+  level:
+    root: info
+    com.example.healthcheck: debug
+
+# Oracle XE / XEPDB1 / CHECKUP
