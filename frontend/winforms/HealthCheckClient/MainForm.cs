@@ -2,7 +2,6 @@ using HealthCheckClient.Models;
 using HealthCheckClient.Services;
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace HealthCheckClient
@@ -12,6 +11,7 @@ namespace HealthCheckClient
         private readonly ApiClient _apiClient;
         private int _selectedId = 0;
         private List<CheckupItemDto> _currentItems = new List<CheckupItemDto>();
+        private bool _isSelectingRow = false;
 
         public MainForm()
         {
@@ -19,7 +19,7 @@ namespace HealthCheckClient
             _apiClient = new ApiClient("http://localhost:8080");
         }
 
-        private async void MainForm_Load(object sender, EventArgs e)
+        private void MainForm_Load(object sender, EventArgs e)
         {
             try
             {
@@ -30,7 +30,7 @@ namespace HealthCheckClient
                 cboStatus.SelectedValue = "";
                 cboChangeStatus.SelectedValue = "WAIT";
 
-                await LoadCheckupsAsync();
+                LoadCheckups();
             }
             catch (Exception ex)
             {
@@ -60,14 +60,14 @@ namespace HealthCheckClient
             };
 
             cboStatus.DataSource = null;
-            cboStatus.DataSource = searchStatuses;
             cboStatus.DisplayMember = "Name";
             cboStatus.ValueMember = "Code";
+            cboStatus.DataSource = searchStatuses;
 
             cboChangeStatus.DataSource = null;
-            cboChangeStatus.DataSource = updateStatuses;
             cboChangeStatus.DisplayMember = "Name";
             cboChangeStatus.ValueMember = "Code";
+            cboChangeStatus.DataSource = updateStatuses;
         }
 
         private void ConfigureGrid()
@@ -81,30 +81,103 @@ namespace HealthCheckClient
             gridCheckups.RowHeadersVisible = false;
         }
 
-        private async Task LoadCheckupsAsync()
+        private string GetSearchStatusCode()
+        {
+            var item = cboStatus.SelectedItem as StatusItem;
+            if (item != null)
+                return item.Code ?? "";
+
+            return cboStatus.SelectedValue != null ? cboStatus.SelectedValue.ToString() : "";
+        }
+
+        private string GetChangeStatusCode()
+        {
+            var item = cboChangeStatus.SelectedItem as StatusItem;
+            if (item != null)
+                return item.Code ?? "";
+
+            var value = cboChangeStatus.SelectedValue != null ? cboChangeStatus.SelectedValue.ToString() : "";
+
+            if (value == "접수대기") return "WAIT";
+            if (value == "접수완료") return "RECV";
+            if (value == "검사진행중") return "ING";
+            if (value == "검진완료") return "DONE";
+            if (value == "취소") return "CANC";
+
+            return value;
+        }
+
+        private void SetChangeStatusCode(string statusCode)
+        {
+            if (string.IsNullOrWhiteSpace(statusCode))
+                return;
+
+            foreach (var obj in cboChangeStatus.Items)
+            {
+                var item = obj as StatusItem;
+                if (item != null && item.Code == statusCode)
+                {
+                    cboChangeStatus.SelectedItem = obj;
+                    return;
+                }
+            }
+
+            cboChangeStatus.SelectedValue = statusCode;
+        }
+
+        private void LoadCheckups()
         {
             try
             {
-                var patientName = txtPatientName.Text?.Trim() ?? "";
-                var statusCode = cboStatus.SelectedValue?.ToString() ?? "";
+                var patientName = txtPatientName.Text != null ? txtPatientName.Text.Trim() : "";
+                var statusCode = GetSearchStatusCode();
 
-                var items = await _apiClient.GetCheckupsAsync(patientName, statusCode);
+                var items = _apiClient.GetCheckups(patientName, statusCode);
                 _currentItems = items ?? new List<CheckupItemDto>();
 
                 gridCheckups.DataSource = null;
                 gridCheckups.DataSource = _currentItems;
 
-                if (gridCheckups.Rows.Count > 0)
-                {
-                    gridCheckups.ClearSelection();
-                }
+                lblMessage.Text = "조회 완료: " + _currentItems.Count + "건";
 
-                ClearDetail();
-                lblMessage.Text = $"조회 완료: {_currentItems.Count}건";
+                if (_currentItems.Count > 0)
+                {
+                    SelectRowById(_currentItems[0].Id);
+                }
+                else
+                {
+                    ClearDetail();
+                }
             }
             catch (Exception ex)
             {
                 MessageBox.Show("목록 조회 실패: " + ex.Message, "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void SelectRowById(int id)
+        {
+            if (gridCheckups.Rows.Count == 0) return;
+
+            _isSelectingRow = true;
+            try
+            {
+                foreach (DataGridViewRow row in gridCheckups.Rows)
+                {
+                    var item = row.DataBoundItem as CheckupItemDto;
+                    if (item != null && item.Id == id)
+                    {
+                        row.Selected = true;
+                        gridCheckups.CurrentCell = row.Cells[0];
+                        _selectedId = item.Id;
+                        LoadDetail(item.Id, item);
+                        return;
+                    }
+                }
+            }
+            finally
+            {
+                _isSelectingRow = false;
             }
         }
 
@@ -115,6 +188,8 @@ namespace HealthCheckClient
                 ClearDetail();
                 return;
             }
+
+            _selectedId = item.Id;
 
             txtReservationNo.Text = item.ReservationNo ?? "";
             txtPatient.Text = item.PatientName ?? "";
@@ -127,27 +202,25 @@ namespace HealthCheckClient
 
             lstExamItems.Items.Clear();
             lstExamItems.Items.Add("상세 API fallback 표시");
-            lstExamItems.Items.Add($"예약일시: {item.ReservationDate ?? ""}");
+            lstExamItems.Items.Add("예약일시: " + (item.ReservationDate ?? ""));
 
-            if (!string.IsNullOrWhiteSpace(item.StatusCode))
-            {
-                cboChangeStatus.SelectedValue = item.StatusCode;
-            }
-
-            lblMessage.Text = $"선택 예약번호: {item.ReservationNo}";
+            SetChangeStatusCode(item.StatusCode);
+            lblMessage.Text = "선택 예약번호: " + item.ReservationNo;
         }
 
-        private async Task LoadDetailAsync(int id, CheckupItemDto fallbackItem)
+        private void LoadDetail(int id, CheckupItemDto fallbackItem)
         {
             try
             {
-                var detail = await _apiClient.GetCheckupDetailAsync(id);
+                var detail = _apiClient.GetCheckupDetail(id);
 
                 if (detail == null)
                 {
                     BindDetailFromListItem(fallbackItem);
                     return;
                 }
+
+                _selectedId = detail.Id;
 
                 txtReservationNo.Text = detail.ReservationNo ?? "";
                 txtPatient.Text = detail.PatientName ?? "";
@@ -169,16 +242,12 @@ namespace HealthCheckClient
                 }
                 else
                 {
-                    lstExamItems.Items.Add($"예약일시: {detail.ReservationDate ?? ""}");
+                    lstExamItems.Items.Add("예약일시: " + (detail.ReservationDate ?? ""));
                     lstExamItems.Items.Add("검사항목 정보 없음");
                 }
 
-                if (!string.IsNullOrWhiteSpace(detail.StatusCode))
-                {
-                    cboChangeStatus.SelectedValue = detail.StatusCode;
-                }
-
-                lblMessage.Text = $"선택 예약번호: {detail.ReservationNo}";
+                SetChangeStatusCode(detail.StatusCode);
+                lblMessage.Text = "선택 예약번호: " + detail.ReservationNo;
             }
             catch
             {
@@ -199,7 +268,6 @@ namespace HealthCheckClient
             txtCurrentStatus.Text = "";
             txtMemo.Text = "";
             lstExamItems.Items.Clear();
-            lblMessage.Text = "";
 
             if (cboChangeStatus.Items.Count > 0)
             {
@@ -207,7 +275,7 @@ namespace HealthCheckClient
             }
         }
 
-        private async Task SaveStatusAsync()
+        private void SaveStatus()
         {
             try
             {
@@ -217,7 +285,7 @@ namespace HealthCheckClient
                     return;
                 }
 
-                var statusCode = cboChangeStatus.SelectedValue?.ToString() ?? "";
+                var statusCode = GetChangeStatusCode();
 
                 if (string.IsNullOrWhiteSpace(statusCode))
                 {
@@ -225,27 +293,16 @@ namespace HealthCheckClient
                     return;
                 }
 
-                var result = await _apiClient.UpdateStatusAsync(_selectedId, statusCode);
+                lblMessage.Text = "상태 저장 요청: ID=" + _selectedId + ", STATUS=" + statusCode;
 
-                lblMessage.Text = result?.Message ?? "상태가 저장되었습니다.";
-                MessageBox.Show(result?.Message ?? "상태가 저장되었습니다.", "완료", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                var result = _apiClient.UpdateStatus(_selectedId, statusCode);
+
+                lblMessage.Text = result != null ? result.Message : "상태가 저장되었습니다.";
+                MessageBox.Show(result != null ? result.Message : "상태가 저장되었습니다.", "완료", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 var selectedId = _selectedId;
-
-                await LoadCheckupsAsync();
-
-                foreach (DataGridViewRow row in gridCheckups.Rows)
-                {
-                    var item = row.DataBoundItem as CheckupItemDto;
-                    if (item != null && item.Id == selectedId)
-                    {
-                        row.Selected = true;
-                        gridCheckups.CurrentCell = row.Cells[0];
-                        _selectedId = item.Id;
-                        await LoadDetailAsync(item.Id, item);
-                        break;
-                    }
-                }
+                LoadCheckups();
+                SelectRowById(selectedId);
             }
             catch (Exception ex)
             {
@@ -253,15 +310,16 @@ namespace HealthCheckClient
             }
         }
 
-        private async void btnSearch_Click(object sender, EventArgs e)
+        private void btnSearch_Click(object sender, EventArgs e)
         {
-            await LoadCheckupsAsync();
+            LoadCheckups();
         }
 
-        private async void gridCheckups_CellClick(object sender, DataGridViewCellEventArgs e)
+        private void gridCheckups_CellClick(object sender, DataGridViewCellEventArgs e)
         {
             try
             {
+                if (_isSelectingRow) return;
                 if (e.RowIndex < 0) return;
                 if (e.RowIndex >= gridCheckups.Rows.Count) return;
 
@@ -272,7 +330,7 @@ namespace HealthCheckClient
                 if (item == null) return;
 
                 _selectedId = item.Id;
-                await LoadDetailAsync(item.Id, item);
+                LoadDetail(item.Id, item);
             }
             catch (Exception ex)
             {
@@ -280,9 +338,9 @@ namespace HealthCheckClient
             }
         }
 
-        private async void btnUpdateStatus_Click(object sender, EventArgs e)
+        private void btnUpdateStatus_Click(object sender, EventArgs e)
         {
-            await SaveStatusAsync();
+            SaveStatus();
         }
     }
 
@@ -295,6 +353,11 @@ namespace HealthCheckClient
         {
             Code = code;
             Name = name;
+        }
+
+        public override string ToString()
+        {
+            return Name;
         }
     }
 }

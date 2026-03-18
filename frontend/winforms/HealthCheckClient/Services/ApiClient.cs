@@ -4,7 +4,6 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
-using System.Threading.Tasks;
 
 namespace HealthCheckClient.Services
 {
@@ -20,12 +19,12 @@ namespace HealthCheckClient.Services
             _httpClient.Timeout = TimeSpan.FromSeconds(30);
         }
 
-        public async Task<List<CheckupItemDto>> GetCheckupsAsync(string patientName, string statusCode)
+        public List<CheckupItemDto> GetCheckups(string patientName, string statusCode)
         {
             var url = $"{_baseUrl}/api/checkups?patientName={Uri.EscapeDataString(patientName ?? "")}&statusCode={Uri.EscapeDataString(statusCode ?? "")}";
 
-            var response = await _httpClient.GetAsync(url);
-            var json = await response.Content.ReadAsStringAsync();
+            var response = _httpClient.GetAsync(url).GetAwaiter().GetResult();
+            var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
 
             if (!response.IsSuccessStatusCode)
             {
@@ -36,12 +35,12 @@ namespace HealthCheckClient.Services
             return items ?? new List<CheckupItemDto>();
         }
 
-        public async Task<CheckupDetailDto> GetCheckupDetailAsync(int id)
+        public CheckupDetailDto GetCheckupDetail(int id)
         {
             var url = $"{_baseUrl}/api/checkups/{id}";
 
-            var response = await _httpClient.GetAsync(url);
-            var json = await response.Content.ReadAsStringAsync();
+            var response = _httpClient.GetAsync(url).GetAwaiter().GetResult();
+            var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
 
             if (!response.IsSuccessStatusCode)
             {
@@ -52,7 +51,7 @@ namespace HealthCheckClient.Services
             return item;
         }
 
-        public async Task<UpdateStatusResponse> UpdateStatusAsync(int id, string statusCode)
+        public UpdateStatusResponse UpdateStatus(int id, string statusCode)
         {
             var url = $"{_baseUrl}/api/checkups/{id}/status";
 
@@ -64,12 +63,17 @@ namespace HealthCheckClient.Services
             var body = JsonConvert.SerializeObject(request);
             var content = new StringContent(body, Encoding.UTF8, "application/json");
 
-            var response = await _httpClient.PutAsync(url, content);
-            var json = await response.Content.ReadAsStringAsync();
+            var response = _httpClient.PutAsync(url, content).GetAwaiter().GetResult();
+            var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception("상태 변경 실패: " + json);
+                throw new Exception(
+                    "상태 변경 실패\n" +
+                    $"URL: {url}\n" +
+                    $"REQUEST: {body}\n" +
+                    $"RESPONSE: {json}"
+                );
             }
 
             var result = JsonConvert.DeserializeObject<UpdateStatusResponse>(json);
