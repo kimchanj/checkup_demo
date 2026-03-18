@@ -57,7 +57,7 @@ namespace HealthCheckClient.Services
 
             var request = new UpdateStatusRequest
             {
-                StatusCode = statusCode
+                statusCode = statusCode
             };
 
             var body = JsonConvert.SerializeObject(request);

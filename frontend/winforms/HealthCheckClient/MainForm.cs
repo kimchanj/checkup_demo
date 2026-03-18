@@ -297,8 +297,8 @@ namespace HealthCheckClient
 
                 var result = _apiClient.UpdateStatus(_selectedId, statusCode);
 
-                lblMessage.Text = result != null ? result.Message : "상태가 저장되었습니다.";
-                MessageBox.Show(result != null ? result.Message : "상태가 저장되었습니다.", "완료", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                lblMessage.Text = result != null ? result.message : "상태가 저장되었습니다.";
+                MessageBox.Show(result != null ? result.message : "상태가 저장되었습니다.", "완료", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
                 var selectedId = _selectedId;
                 LoadCheckups();

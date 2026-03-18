@@ -32,6 +32,19 @@ public class CheckupController {
 
     @PutMapping("/{id}/status")
     public Map<String, Object> updateStatus(@PathVariable Long id, @RequestBody StatusUpdateRequest request) {
-        return checkupService.updateStatus(id, request.statusCode());
+        System.out.println("=== [CONTROLLER] updateStatus START ===");
+        System.out.println("id = " + id);
+        System.out.println("statusCode = " + (request != null ? request.statusCode() : "null"));
+
+        try {
+            return checkupService.updateStatus(id, request.statusCode());
+        }
+        catch (Exception e) {
+            System.out.println("=== [SERVICE] updateStatus ERROR ===");
+            System.out.println("id = " + id);
+            System.out.println("statusCode = " + request.statusCode());
+            e.printStackTrace();
+            throw e;
+        }
     }
 }

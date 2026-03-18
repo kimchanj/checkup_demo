@@ -8,9 +8,9 @@ namespace HealthCheckClient.Models
 {
     public class UpdateStatusResponse
     {
-        public int Id { get; set; }
-        public string StatusCode { get; set; }
-        public string StatusName { get; set; }
-        public string Message { get; set; }
+        public int id { get; set; }
+        public string statusCode { get; set; }
+        public string statusName { get; set; }
+        public string message { get; set; }
     }
 }

@@ -8,6 +8,6 @@ namespace HealthCheckClient.Models
 {
     public class UpdateStatusRequest
     {
-        public string StatusCode { get; set; }
+        public string statusCode { get; set; }
     }
 }

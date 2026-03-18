@@ -84,21 +84,34 @@ public class CheckupService {
     }
 
     public Map<String, Object> updateStatus(Long id, String statusCode) {
-        int updated = jdbcTemplate.update(
-                "UPDATE HC_CHECKUP_RESERVATION SET STATUS_CODE = ?, UPDATED_AT = SYSTIMESTAMP WHERE CHECKUP_ID = ?",
-                statusCode, id
-        );
+        System.out.println("=== [SERVICE] updateStatus START ===");
+        System.out.println("id = " + id);
+        System.out.println("statusCode = " + statusCode);
 
-        if (updated == 0) {
-            throw new IllegalArgumentException("변경 대상이 없습니다. id=" + id);
+        try {
+            int updated = jdbcTemplate.update(
+                    "UPDATE HC_CHECKUP_RESERVATION SET STATUS_CODE = ?, UPDATED_AT = SYSTIMESTAMP WHERE CHECKUP_ID = ?",
+                    statusCode, id
+            );
+
+            if (updated == 0) {
+                throw new IllegalArgumentException("변경 대상이 없습니다. id=" + id);
+            }
+
+            return Map.of(
+                    "id", id,
+                    "statusCode", statusCode,
+                    "statusName", statusName(statusCode),
+                    "message", "상태가 정상적으로 변경되었습니다."
+            );
         }
-
-        return Map.of(
-                "id", id,
-                "statusCode", statusCode,
-                "statusName", statusName(statusCode),
-                "message", "상태가 정상적으로 변경되었습니다."
-        );
+        catch (Exception e) {
+            System.out.println("=== [SERVICE] updateStatus ERROR ===");
+            System.out.println("id = " + id);
+            System.out.println("statusCode = " + statusCode);
+            e.printStackTrace();
+            throw e;
+        }
     }
 
     private RowMapper<CheckupSummaryDto> summaryMapper() {
