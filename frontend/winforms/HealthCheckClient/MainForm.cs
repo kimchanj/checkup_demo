@@ -1,363 +1,255 @@
-using HealthCheckClient.Models;
-using HealthCheckClient.Services;
 using System;
 using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace HealthCheckClient
 {
     public partial class MainForm : Form
     {
-        private readonly ApiClient _apiClient;
-        private int _selectedId = 0;
-        private List<CheckupItemDto> _currentItems = new List<CheckupItemDto>();
-        private bool _isSelectingRow = false;
+        private readonly Dictionary<string, ToolStripMenuItem> _topMenus = new Dictionary<string, ToolStripMenuItem>();
+        private readonly Dictionary<string, Control> _pages = new Dictionary<string, Control>();
+
+        private Panel _headerPanel;
+        private Label _lblTitle;
+        private Label _lblHeaderMeta;
+        private MenuStrip _menuStrip;
+        private Panel _contentHost;
 
         public MainForm()
         {
             InitializeComponent();
-            _apiClient = new ApiClient("http://localhost:8080");
+            BuildShell();
         }
 
         private void MainForm_Load(object sender, EventArgs e)
         {
-            try
-            {
-                InitializeStatusCombos();
-                ConfigureGrid();
-                ClearDetail();
-
-                cboStatus.SelectedValue = "";
-                cboChangeStatus.SelectedValue = "WAIT";
-
-                LoadCheckups();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("초기 로딩 실패: " + ex.Message, "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            UpdateHeaderMeta();
+            NavigateTo("RECEPTION_QUEUE");
         }
 
-        private void InitializeStatusCombos()
+        private void BuildShell()
         {
-            var searchStatuses = new List<StatusItem>
+            SuspendLayout();
+
+            _headerPanel = new Panel
             {
-                new StatusItem("", "전체"),
-                new StatusItem("WAIT", "접수대기"),
-                new StatusItem("RECV", "접수완료"),
-                new StatusItem("ING", "검사진행중"),
-                new StatusItem("DONE", "검진완료"),
-                new StatusItem("CANC", "취소")
+                Dock = DockStyle.Top,
+                Height = 40,
+                BackColor = SystemColors.Control
             };
 
-            var updateStatuses = new List<StatusItem>
+            _lblTitle = new Label
             {
-                new StatusItem("WAIT", "접수대기"),
-                new StatusItem("RECV", "접수완료"),
-                new StatusItem("ING", "검사진행중"),
-                new StatusItem("DONE", "검진완료"),
-                new StatusItem("CANC", "취소")
+                Dock = DockStyle.Left,
+                Width = 420,
+                Padding = new Padding(12, 0, 0, 0),
+                Font = new Font("Malgun Gothic", 12F, FontStyle.Bold),
+                Text = "하나의료재단 검진센터 운영 데모",
+                TextAlign = ContentAlignment.MiddleLeft
             };
 
-            cboStatus.DataSource = null;
-            cboStatus.DisplayMember = "Name";
-            cboStatus.ValueMember = "Code";
-            cboStatus.DataSource = searchStatuses;
-
-            cboChangeStatus.DataSource = null;
-            cboChangeStatus.DisplayMember = "Name";
-            cboChangeStatus.ValueMember = "Code";
-            cboChangeStatus.DataSource = updateStatuses;
-        }
-
-        private void ConfigureGrid()
-        {
-            gridCheckups.AutoGenerateColumns = false;
-            gridCheckups.MultiSelect = false;
-            gridCheckups.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            gridCheckups.ReadOnly = true;
-            gridCheckups.AllowUserToAddRows = false;
-            gridCheckups.AllowUserToDeleteRows = false;
-            gridCheckups.RowHeadersVisible = false;
-        }
-
-        private string GetSearchStatusCode()
-        {
-            var item = cboStatus.SelectedItem as StatusItem;
-            if (item != null)
-                return item.Code ?? "";
-
-            return cboStatus.SelectedValue != null ? cboStatus.SelectedValue.ToString() : "";
-        }
-
-        private string GetChangeStatusCode()
-        {
-            var item = cboChangeStatus.SelectedItem as StatusItem;
-            if (item != null)
-                return item.Code ?? "";
-
-            var value = cboChangeStatus.SelectedValue != null ? cboChangeStatus.SelectedValue.ToString() : "";
-
-            if (value == "접수대기") return "WAIT";
-            if (value == "접수완료") return "RECV";
-            if (value == "검사진행중") return "ING";
-            if (value == "검진완료") return "DONE";
-            if (value == "취소") return "CANC";
-
-            return value;
-        }
-
-        private void SetChangeStatusCode(string statusCode)
-        {
-            if (string.IsNullOrWhiteSpace(statusCode))
-                return;
-
-            foreach (var obj in cboChangeStatus.Items)
+            _lblHeaderMeta = new Label
             {
-                var item = obj as StatusItem;
-                if (item != null && item.Code == statusCode)
-                {
-                    cboChangeStatus.SelectedItem = obj;
-                    return;
-                }
-            }
+                Dock = DockStyle.Right,
+                Width = 430,
+                Padding = new Padding(0, 0, 12, 0),
+                Font = new Font("Malgun Gothic", 9F),
+                TextAlign = ContentAlignment.MiddleRight
+            };
 
-            cboChangeStatus.SelectedValue = statusCode;
+            _headerPanel.Controls.Add(_lblHeaderMeta);
+            _headerPanel.Controls.Add(_lblTitle);
+
+            _menuStrip = new MenuStrip
+            {
+                Dock = DockStyle.Top,
+                BackColor = Color.White,
+                GripStyle = ToolStripGripStyle.Hidden,
+                Font = new Font("Malgun Gothic", 9F),
+                AutoSize = false,
+                Height = 30,
+                Padding = new Padding(8, 2, 0, 2),
+                Renderer = new ToolStripProfessionalRenderer()
+            };
+
+            BuildMenus();
+
+            _contentHost = new Panel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = SystemColors.Control,
+                Padding = new Padding(8)
+            };
+
+            RegisterPages();
+
+            Controls.Add(_contentHost);
+            Controls.Add(_menuStrip);
+            Controls.Add(_headerPanel);
+
+            ResumeLayout(true);
         }
 
-        private void LoadCheckups()
+        private void RegisterPages()
         {
-            try
-            {
-                var patientName = txtPatientName.Text != null ? txtPatientName.Text.Trim() : "";
-                var statusCode = GetSearchStatusCode();
-
-                var items = _apiClient.GetCheckups(patientName, statusCode);
-                _currentItems = items ?? new List<CheckupItemDto>();
-
-                gridCheckups.DataSource = null;
-                gridCheckups.DataSource = _currentItems;
-
-                lblMessage.Text = "조회 완료: " + _currentItems.Count + "건";
-
-                if (_currentItems.Count > 0)
-                {
-                    SelectRowById(_currentItems[0].Id);
-                }
-                else
-                {
-                    ClearDetail();
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("목록 조회 실패: " + ex.Message, "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
+            RegisterPage("RECEPTION_QUEUE", new ReceptionQueueControl());
+            RegisterPage("RESULT_SEARCH", new ResultSearchControl());
+            RegisterPage("RESULT_ENTRY", new PlaceholderControl("결과입력", "결과 입력 화면은 다음 스프린트에서 구현합니다."));
+            RegisterPage("RESULT_STATUS", new PlaceholderControl("판정현황", "판정 현황 화면은 다음 스프린트에서 구현합니다."));
+            RegisterPage("RECEPTION_QNA", new PlaceholderControl("문진확인", "문진 확인 화면은 다음 스프린트에서 연결합니다."));
+            RegisterPage("RECEPTION_PATIENT", new PlaceholderControl("수검자확인", "수검자 확인 화면은 다음 스프린트에서 연결합니다."));
+            RegisterPage("RESERVATION_SEARCH", new PlaceholderControl("예약조회", "예약 화면은 후속 스프린트에서 연결합니다."));
+            RegisterPage("RESERVATION_CREATE", new PlaceholderControl("예약등록", "예약 화면은 후속 스프린트에서 연결합니다."));
+            RegisterPage("RESERVATION_CHANGE", new PlaceholderControl("예약변경", "예약 화면은 후속 스프린트에서 연결합니다."));
+            RegisterPage("CUSTOMER_SEARCH", new PlaceholderControl("고객조회", "고객관리 화면은 후속 스프린트에서 연결합니다."));
+            RegisterPage("CUSTOMER_MEMO", new PlaceholderControl("고객메모", "고객관리 화면은 후속 스프린트에서 연결합니다."));
+            RegisterPage("BILLING_STATUS", new PlaceholderControl("수납현황", "정산 화면은 후속 스프린트에서 연결합니다."));
+            RegisterPage("BILLING_SEARCH", new PlaceholderControl("정산조회", "정산 화면은 후속 스프린트에서 연결합니다."));
+            RegisterPage("STATS_CHECKUP", new PlaceholderControl("검진통계", "통계 화면은 후속 스프린트에서 연결합니다."));
+            RegisterPage("STATS_RESERVATION", new PlaceholderControl("예약통계", "통계 화면은 후속 스프린트에서 연결합니다."));
+            RegisterPage("SETTINGS_CODE", new PlaceholderControl("공통코드", "환경설정 화면은 후속 스프린트에서 연결합니다."));
+            RegisterPage("SETTINGS_USER", new PlaceholderControl("사용자관리", "환경설정 화면은 후속 스프린트에서 연결합니다."));
         }
 
-        private void SelectRowById(int id)
+        private void RegisterPage(string pageKey, Control page)
         {
-            if (gridCheckups.Rows.Count == 0) return;
-
-            _isSelectingRow = true;
-            try
-            {
-                foreach (DataGridViewRow row in gridCheckups.Rows)
-                {
-                    var item = row.DataBoundItem as CheckupItemDto;
-                    if (item != null && item.Id == id)
-                    {
-                        row.Selected = true;
-                        gridCheckups.CurrentCell = row.Cells[0];
-                        _selectedId = item.Id;
-                        LoadDetail(item.Id, item);
-                        return;
-                    }
-                }
-            }
-            finally
-            {
-                _isSelectingRow = false;
-            }
+            page.Dock = DockStyle.Fill;
+            page.Visible = false;
+            _pages[pageKey] = page;
+            _contentHost.Controls.Add(page);
         }
 
-        private void BindDetailFromListItem(CheckupItemDto item)
+        private void BuildMenus()
         {
+            AddTopMenu("예약", "MENU_RESERVATION", new[]
+            {
+                CreateSubMenu("예약조회", "RESERVATION_SEARCH"),
+                CreateSubMenu("예약등록", "RESERVATION_CREATE"),
+                CreateSubMenu("예약변경", "RESERVATION_CHANGE")
+            });
+
+            AddTopMenu("접수", "MENU_RECEPTION", new[]
+            {
+                CreateSubMenu("접수대기", "RECEPTION_QUEUE"),
+                CreateSubMenu("문진확인", "RECEPTION_QNA"),
+                CreateSubMenu("수검자확인", "RECEPTION_PATIENT")
+            });
+
+            AddTopMenu("결과", "MENU_RESULT", new[]
+            {
+                CreateSubMenu("결과조회", "RESULT_SEARCH"),
+                CreateSubMenu("결과입력", "RESULT_ENTRY"),
+                CreateSubMenu("판정현황", "RESULT_STATUS")
+            });
+
+            AddTopMenu("고객관리", "MENU_CUSTOMER", new[]
+            {
+                CreateSubMenu("고객조회", "CUSTOMER_SEARCH"),
+                CreateSubMenu("고객메모", "CUSTOMER_MEMO")
+            });
+
+            AddTopMenu("정산", "MENU_BILLING", new[]
+            {
+                CreateSubMenu("수납현황", "BILLING_STATUS"),
+                CreateSubMenu("정산조회", "BILLING_SEARCH")
+            });
+
+            AddTopMenu("통계", "MENU_STATS", new[]
+            {
+                CreateSubMenu("검진통계", "STATS_CHECKUP"),
+                CreateSubMenu("예약통계", "STATS_RESERVATION")
+            });
+
+            AddTopMenu("환경설정", "MENU_SETTINGS", new[]
+            {
+                CreateSubMenu("공통코드", "SETTINGS_CODE"),
+                CreateSubMenu("사용자관리", "SETTINGS_USER")
+            });
+        }
+
+        private ToolStripMenuItem CreateSubMenu(string text, string tag)
+        {
+            var item = new ToolStripMenuItem(text)
+            {
+                Tag = tag,
+                AutoSize = false,
+                Width = 144,
+                Height = 28
+            };
+            item.Click += SubMenuItem_Click;
+            return item;
+        }
+
+        private void AddTopMenu(string text, string tag, ToolStripMenuItem[] subMenus)
+        {
+            var menu = new ToolStripMenuItem(text)
+            {
+                Tag = tag,
+                AutoSize = true,
+                Margin = new Padding(8, 0, 8, 0)
+            };
+
+            menu.DropDownItems.AddRange(subMenus);
+            menu.MouseEnter += TopMenu_MouseEnter;
+            menu.DropDownClosed += TopMenu_DropDownClosed;
+
+            _topMenus[tag] = menu;
+            _menuStrip.Items.Add(menu);
+        }
+
+        private void UpdateHeaderMeta()
+        {
+            _lblHeaderMeta.Text = "운영자: demo | 센터: 하나 검진센터 | 기준일: " + DateTime.Now.ToString("yyyy-MM-dd");
+        }
+
+        private void TopMenu_MouseEnter(object sender, EventArgs e)
+        {
+            var item = sender as ToolStripMenuItem;
             if (item == null)
             {
-                ClearDetail();
                 return;
             }
 
-            _selectedId = item.Id;
-
-            txtReservationNo.Text = item.ReservationNo ?? "";
-            txtPatient.Text = item.PatientName ?? "";
-            txtBirthDate.Text = item.BirthDate ?? "";
-            txtPhoneNo.Text = item.PhoneNo ?? "";
-            txtExamType.Text = item.ExamType ?? "";
-            txtDoctor.Text = item.DoctorName ?? "";
-            txtCurrentStatus.Text = item.StatusName ?? "";
-            txtMemo.Text = "";
-
-            lstExamItems.Items.Clear();
-            lstExamItems.Items.Add("상세 API fallback 표시");
-            lstExamItems.Items.Add("예약일시: " + (item.ReservationDate ?? ""));
-
-            SetChangeStatusCode(item.StatusCode);
-            lblMessage.Text = "선택 예약번호: " + item.ReservationNo;
-        }
-
-        private void LoadDetail(int id, CheckupItemDto fallbackItem)
-        {
-            try
+            foreach (var menu in _topMenus.Values.Where(m => m != item))
             {
-                var detail = _apiClient.GetCheckupDetail(id);
-
-                if (detail == null)
-                {
-                    BindDetailFromListItem(fallbackItem);
-                    return;
-                }
-
-                _selectedId = detail.Id;
-
-                txtReservationNo.Text = detail.ReservationNo ?? "";
-                txtPatient.Text = detail.PatientName ?? "";
-                txtBirthDate.Text = detail.BirthDate ?? "";
-                txtPhoneNo.Text = detail.PhoneNo ?? "";
-                txtExamType.Text = detail.ExamType ?? "";
-                txtDoctor.Text = detail.DoctorName ?? "";
-                txtCurrentStatus.Text = detail.StatusName ?? "";
-                txtMemo.Text = detail.Memo ?? "";
-
-                lstExamItems.Items.Clear();
-
-                if (detail.ExamItems != null && detail.ExamItems.Count > 0)
-                {
-                    foreach (var examItem in detail.ExamItems)
-                    {
-                        lstExamItems.Items.Add(examItem);
-                    }
-                }
-                else
-                {
-                    lstExamItems.Items.Add("예약일시: " + (detail.ReservationDate ?? ""));
-                    lstExamItems.Items.Add("검사항목 정보 없음");
-                }
-
-                SetChangeStatusCode(detail.StatusCode);
-                lblMessage.Text = "선택 예약번호: " + detail.ReservationNo;
+                menu.HideDropDown();
             }
-            catch
+
+            item.ShowDropDown();
+            item.Select();
+        }
+
+        private void TopMenu_DropDownClosed(object sender, EventArgs e)
+        {
+            _menuStrip.Focus();
+        }
+
+        private void SubMenuItem_Click(object sender, EventArgs e)
+        {
+            var item = sender as ToolStripMenuItem;
+            if (item == null || item.Tag == null)
             {
-                BindDetailFromListItem(fallbackItem);
+                return;
             }
+
+            NavigateTo(item.Tag.ToString());
         }
 
-        private void ClearDetail()
+        private void NavigateTo(string pageKey)
         {
-            _selectedId = 0;
-
-            txtReservationNo.Text = "";
-            txtPatient.Text = "";
-            txtBirthDate.Text = "";
-            txtPhoneNo.Text = "";
-            txtExamType.Text = "";
-            txtDoctor.Text = "";
-            txtCurrentStatus.Text = "";
-            txtMemo.Text = "";
-            lstExamItems.Items.Clear();
-
-            if (cboChangeStatus.Items.Count > 0)
+            foreach (var page in _pages.Values)
             {
-                cboChangeStatus.SelectedIndex = 0;
+                page.Visible = false;
             }
-        }
 
-        private void SaveStatus()
-        {
-            try
+            Control pageToShow;
+            if (_pages.TryGetValue(pageKey, out pageToShow))
             {
-                if (_selectedId <= 0)
-                {
-                    MessageBox.Show("먼저 목록에서 한 건을 선택해 주세요.", "알림", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                var statusCode = GetChangeStatusCode();
-
-                if (string.IsNullOrWhiteSpace(statusCode))
-                {
-                    MessageBox.Show("변경할 상태를 선택해 주세요.", "알림", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                lblMessage.Text = "상태 저장 요청: ID=" + _selectedId + ", STATUS=" + statusCode;
-
-                var result = _apiClient.UpdateStatus(_selectedId, statusCode);
-
-                lblMessage.Text = result != null ? result.message : "상태가 저장되었습니다.";
-                MessageBox.Show(result != null ? result.message : "상태가 저장되었습니다.", "완료", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-                var selectedId = _selectedId;
-                LoadCheckups();
-                SelectRowById(selectedId);
+                pageToShow.Visible = true;
+                pageToShow.BringToFront();
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show("상태 저장 실패: " + ex.Message, "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-
-        private void btnSearch_Click(object sender, EventArgs e)
-        {
-            LoadCheckups();
-        }
-
-        private void gridCheckups_CellClick(object sender, DataGridViewCellEventArgs e)
-        {
-            try
-            {
-                if (_isSelectingRow) return;
-                if (e.RowIndex < 0) return;
-                if (e.RowIndex >= gridCheckups.Rows.Count) return;
-
-                var row = gridCheckups.Rows[e.RowIndex];
-                if (row == null) return;
-
-                var item = row.DataBoundItem as CheckupItemDto;
-                if (item == null) return;
-
-                _selectedId = item.Id;
-                LoadDetail(item.Id, item);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("행 선택 처리 실패: " + ex.Message, "오류", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-
-        private void btnUpdateStatus_Click(object sender, EventArgs e)
-        {
-            SaveStatus();
-        }
-    }
-
-    public class StatusItem
-    {
-        public string Code { get; set; }
-        public string Name { get; set; }
-
-        public StatusItem(string code, string name)
-        {
-            Code = code;
-            Name = name;
-        }
-
-        public override string ToString()
-        {
-            return Name;
         }
     }
 }

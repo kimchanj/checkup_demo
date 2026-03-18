@@ -1,44 +1,40 @@
 # changelog.md
 
-## 문서 운영 규칙
-- 이후 기능 추가나 수정이 생기면 먼저 `docs/context.md`와 `docs/changelog.md`를 갱신한다.
-- 테스트 결과는 `docs/test_checklist.md`에 누적한다.
-- 구조/실행 순서 변경은 `docs/setup_checklist.md`에 반영한다.
-- 요구사항 확장/축소는 `docs/requirements.md`에 반영한다.
-
 ## 2026-03-18
-### 문서 체계 정비
-- 현재 완료 상태를 기준으로 `context`, `requirements`, `setup_checklist`, `test_checklist`, `changelog` 문서를 전면 갱신
-- 이후 작업을 md 문서 중심으로 누적 관리하도록 운영 규칙 명시
 
-### DB 정비
-- `MES` 공용 계정 대신 `CHECKUP` 전용 계정/스키마로 분리
-- Oracle XE 기준 실행 스크립트 순서와 검증 기준 정리
-- `FN_HC_STATUS_NAME` 함수 생성 완료 상태 반영
-- `PKG_HANA_CHECKUP` 컴파일 및 테스트 완료 상태 반영
-- 상태 변경 테스트와 DBeaver 검증 완료 내용 반영
+### 브랜치 전략
+- UI 개편 작업을 별도 브랜치 `feature/ui-sprint-01-shell`에서 진행
 
-### Backend 검증
-- Eclipse에서 Spring Boot 프로젝트 실행 가능 상태 반영
-- Swagger UI 접속 가능 상태 반영
-- `GET /api/checkups` 정상 동작 반영
-- `PUT /api/checkups/{id}/status` 정상 동작 반영
-- Oracle DB 반영까지 확인된 핵심 API 검증 결과 반영
+### WinForms 스프린트 1
+- 메인 폼을 실무형 상단 메뉴 구조로 개편
+- 첫 실행 최대화 적용
+- 빈 공간이 남지 않도록 Dock/TableLayout 기반 재배치
+- 탑 메뉴 hover 시 세로 드롭다운 메뉴 노출
+- 접수대기 화면을 기본 WinForms 스타일로 정리
 
-### Frontend 안정화
-- WinForms 메인 화면 실행 가능 상태 반영
-- 수검자 목록 조회, 그리드 바인딩, 상세 패널 표시 성공 반영
-- 상태 변경 콤보 및 저장 버튼 동작 성공 반영
-- 면접용 데모 가능한 조회/선택/상태 저장 흐름 확보 상태 반영
+### WinForms 스프린트 2
+- `MainForm`를 메뉴/화면 호스트 전용으로 단순화
+- `ReceptionQueueControl` 추가
+  - 접수대기 조회 화면 분리
+  - 목록 조회, 상세 조회, 상태 저장 연결 유지
+- `ResultSearchControl` 추가
+  - 결과조회 화면 분리
+  - 결과 대상 목록, 기본정보, 검사 항목, 메모 조회 구성
+- `PlaceholderControl` 추가
+  - 더미 메뉴 화면 공통 처리
+- 접수 상세 레이아웃 보정
+  - 고객정보 여백 축소
+  - 메모 영역 높이 축소
+  - 상태 콤보와 저장 버튼 정렬 보정
 
-### 디버깅/정리
-- DataGridView 바인딩 문제 해결 내용 반영
-- DTO/JSON 필드명 불일치 해결 내용 반영
-- `MainForm.cs`, `MainForm.Designer.cs`, `ApiClient.cs`, 모델 파일 정리 내용 반영
-- 상세 API 실패 시 fallback 처리 반영
-- `ExamItems`, `UpdateStatusRequest` 등 빌드 오류 해결 내용 반영
+### React 관리자 페이지 추가
+- `frontend/hanaro-admin` 추가
+- React + Vite 기반 관리자 페이지 초기 구현 반영
+- 현재 화면: 예약/접수 조회 중심 관리자 UI
 
-## 2026-03-17
-- 프로젝트 구조를 `frontend / backend / db / docs`로 재정리
-- WinForms(.NET Framework 4.8), Spring Boot, Oracle XE 기반 데모 초안 정비
-- Swagger 테스트 문서 및 초기 작업 문서 추가
+### 문서 정리
+- `README.md` 재정리
+- `docs/context.md` 갱신
+- `docs/setup_checklist.md` 갱신
+- `docs/test_checklist.md` 갱신
+- `frontend/hanaro-admin/README.md` 작성

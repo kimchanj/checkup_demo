@@ -1,32 +1,40 @@
-# 하나의료재단 검진센터 면접 데모 팩
+# 하나의료재단 검진센터 데모
 
-## 목표
-검진센터 접수 운영 시나리오를 기준으로 다음 3계층 데모를 재현한다.
+## 개요
+면접 데모용 검진센터 시스템 샘플이다. 현재 저장소는 아래 4개 축으로 구성되어 있다.
 
-- 프론트: WinForms (`VS2022 + .NET Framework 4.8`)
-- 백엔드: Spring Boot REST API (`Eclipse 또는 VS Code`, Swagger 포함)
-- DB: Oracle XE (`Docker + DBeaver`)
+- `frontend/winforms`: 실무형 접수/결과 데모 WinForms 클라이언트
+- `frontend/hanaro-admin`: React + Vite 기반 관리자 페이지
+- `backend/springboot-api`: Spring Boot REST API
+- `db/oracle`: Oracle XE 스키마, 함수, 패키지, 샘플 데이터
 
-## 작업 순서
-1. `db/oracle` 스크립트 실행
-2. `backend/springboot-api` 실행 후 Swagger/API 테스트
-3. `frontend/winforms/HealthCheckClient.sln` 실행
+## 현재 상태
+- WinForms 클라이언트는 메인 메뉴 호스트 + 접수대기 화면 + 결과조회 화면으로 분리됨
+- 접수대기 화면은 조회, 상세 조회, 상태 변경 저장까지 동작함
+- 결과조회 화면은 목록, 기본정보, 검사 항목, 메모 조회까지 분리됨
+- React 관리자 페이지 `frontend/hanaro-admin`가 추가됨
 
-## 디렉터리 구조
-- `frontend/winforms` : VS2022에서 여는 WinForms 솔루션
-- `backend/springboot-api` : Eclipse/VS Code에서 여는 Maven 프로젝트
-- `db/oracle` : 사용자/테이블/샘플데이터/패키지 스크립트
-- `docs` : 요구사항, 컨텍스트, 테스트체크리스트, Codex 프롬프트, 스프린트 문서
+## 실행 순서
+1. DB 스크립트 실행
+2. Spring Boot API 실행
+3. WinForms 또는 React 관리자 페이지 실행
 
-## 핵심 시연 흐름
-1. DBeaver로 샘플 데이터 확인
-2. Swagger에서 `/api/checkups` 조회
-3. WinForms에서 접수대기 조회
-4. 상세 조회
-5. 상태 변경 저장
+## 프론트엔드 실행
+### WinForms
+- 솔루션: `frontend/winforms/HealthCheckClient.sln`
+- 환경: Visual Studio 2022, .NET Framework 4.8
 
-## VS Code + Codex 확장 개발 원칙
-- 루트 폴더 전체를 VS Code로 연다.
-- 레이어별로 명확히 분리해서 수정한다.
-- 수정 우선순위는 항상 `DB -> Backend -> Frontend` 순으로 유지한다.
-- 각 스프린트 종료 시 `docs/context.md`, `docs/changelog.md`, `docs/tests/*`를 갱신한다.
+### React 관리자 페이지
+- 경로: `frontend/hanaro-admin`
+- 실행:
+```bash
+npm install
+npm run dev
+```
+- 기본 개발 서버: `http://localhost:5174`
+
+## 문서
+- 현재 상태: `docs/context.md`
+- 변경 이력: `docs/changelog.md`
+- 실행/설치: `docs/setup_checklist.md`
+- 테스트 체크리스트: `docs/test_checklist.md`
