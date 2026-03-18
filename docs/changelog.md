@@ -38,3 +38,4 @@
 - `docs/setup_checklist.md` 갱신
 - `docs/test_checklist.md` 갱신
 - `frontend/hanaro-admin/README.md` 작성
+- `docs/screenshot` 이미지와 README 스크린샷 섹션 추가
